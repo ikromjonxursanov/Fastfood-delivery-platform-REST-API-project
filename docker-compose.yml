@@ -13,15 +13,24 @@ services:
   db:
     image: postgres:15
     environment:
-      POSTGRES_DB: mydb
-      POSTGRES_USER: user
-      POSTGRES_PASSWORD: password
+      POSTGRES_DB: fastfood
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: 1234
+    ports:
+      - "5432:5432"
+
 
   nginx:
     image: nginx:latest
     ports:
       - "80:80"
     volumes:
+      - .:/app
+      - ./media:/app/media
+      - ./static:/app/static
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf
     depends_on:
       - web
+
+
+
