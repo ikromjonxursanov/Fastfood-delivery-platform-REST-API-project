@@ -214,3 +214,13 @@ __marimo__/
 
 #Streamlit
 .streamlit/secrets.toml
+# IDE
+.idea/
+.vscode/
+
+# macOS
+.DS_Store
+
+# Project
+media/
+staticfiles/
