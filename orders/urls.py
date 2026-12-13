@@ -1,15 +1,10 @@
-from django.urls import path
-from .views import  OrderViewSet, OrderItemViewSet
-from rest_framework.routers import SimpleRouter
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework.routers import DefaultRouter
 
-urlpatterns = [
-    path('token/', TokenObtainPairView.as_view(), name="token_obtain"),
-    path('token/refresh/', TokenRefreshView.as_view(), name="token_refresh")
+from .views import OrderViewSet
 
-]
+app_name = "orders"
 
-router = SimpleRouter()
-router.register(r"order", OrderViewSet, basename="order")
-router.register(r"orderitem", OrderItemViewSet, basename="orderitem")
-urlpatterns += router.urls
+router = DefaultRouter()
+router.register("", OrderViewSet, basename="order")
+
+urlpatterns = router.urls

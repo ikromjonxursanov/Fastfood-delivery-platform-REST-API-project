@@ -1,36 +1,80 @@
-from .models import Order, OrderItem
-from .serializers import OrderSerializer, OrderItemSerializer
-from rest_framework import viewsets
+from drf_spectacular.utils import extend_schema
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.exceptions import  PermissionDenied
+from rest_framework.response import Response
 
-class OrderViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAuthenticated]
-    serializer_class = OrderSerializer
+from users.permissions import IsOwnerOrStaff, IsStaffMember, is_staff_member
+
+from .models import Order
+from .serializers import OrderCreateSerializer, OrderSerializer, OrderStatusSerializer
+
+
+@extend_schema(tags=["orders"])
+class OrderViewSet(
+    mixins.CreateModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.ListModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Customers see and create their own orders; staff see and manage every order.
+
+    Orders are never edited or deleted directly - they move through the status
+    workflow instead, which keeps the sales history intact.
+    """
+
+    # Declared for schema generation; the real rows come from get_queryset().
+    queryset = Order.objects.none()
+    permission_classes = [IsAuthenticated, IsOwnerOrStaff]
+    filterset_fields = ["status"]
+    ordering_fields = ["created_at", "total_price"]
+    ordering = ["-created_at"]
 
     def get_queryset(self):
-        user = self.request.user
+        queryset = Order.objects.select_related("user").prefetch_related(
+            "items__menu_item"
+        )
+        if is_staff_member(self.request.user):
+            return queryset
+        return queryset.filter(user=self.request.user)
 
-        if user.is_staff:
-            return Order.objects.all()
+    def get_serializer_class(self):
+        if self.action == "create":
+            return OrderCreateSerializer
+        if self.action == "set_status":
+            return OrderStatusSerializer
+        return OrderSerializer
 
-        return Order.objects.filter(user=user)
+    @extend_schema(summary="Cancel an order", request=None, responses={200: OrderSerializer})
+    @action(detail=True, methods=["post"])
+    def cancel(self, request, pk=None):
+        """Cancel an order and return its portions to the menu stock."""
+        order = self.get_object()
+        if not order.can_transition_to(Order.Status.CANCELLED):
+            return Response(
+                {"detail": f"An order with status '{order.status}' can no longer be cancelled."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        order.cancel()
+        return Response(OrderSerializer(order).data)
 
-class OrderItemViewSet(viewsets.ModelViewSet):
-    permission_classes = [ IsAuthenticated]
-    serializer_class = OrderItemSerializer
+    @extend_schema(summary="Change the status of an order", responses={200: OrderSerializer})
+    @action(
+        detail=True,
+        methods=["patch"],
+        url_path="status",
+        permission_classes=[IsAuthenticated, IsStaffMember],
+    )
+    def set_status(self, request, pk=None):
+        """Move an order to the next status. Restaurant staff only."""
+        order = self.get_object()
+        serializer = self.get_serializer(order, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
 
-    def get_queryset(self):
-        user = self.request.user
-
-        if user.is_staff:
-            return OrderItem.objects.all()
-
-        return OrderItem.objects.filter(user=user)
-
-    def perform_create(self, serializer):
-        order = serializer.validated_data.get("order")
-
-        if order.user != self.request.user and not self.request.user.is_staff:
-            raise PermissionDenied("Bu order sizga tegishlimas")
-        serializer.save()
+        new_status = serializer.validated_data["status"]
+        if new_status == Order.Status.CANCELLED:
+            order.cancel()
+        else:
+            serializer.save()
+        order.refresh_from_db()
+        return Response(OrderSerializer(order).data)
