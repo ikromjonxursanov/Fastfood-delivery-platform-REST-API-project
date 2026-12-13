@@ -1,5 +1,7 @@
 # FastFood Delivery API
 
+[![CI](https://github.com/ikromjonxursanov/Fastfood-delivery-platform-REST-API-project/actions/workflows/ci.yml/badge.svg)](https://github.com/ikromjonxursanov/Fastfood-delivery-platform-REST-API-project/actions/workflows/ci.yml)
+
 REST API for a fast food restaurant: a public menu, role-based access for staff,
 and orders that move through a delivery workflow.
 

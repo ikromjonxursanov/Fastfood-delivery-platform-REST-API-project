@@ -16,6 +16,7 @@ load_dotenv(BASE_DIR / ".env")
 
 
 def env_bool(name, default=False):
+    """Read a boolean flag; anything other than a truthy word counts as False."""
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
@@ -26,7 +27,7 @@ def env_list(name, default=""):
 # --------------------------------------------------------------------------- core
 
 SECRET_KEY = os.getenv("SECRET_KEY")
-DEBUG = env_bool("DEBUG", True)
+DEBUG = env_bool("DEBUG", False)
 
 if not SECRET_KEY:
     if DEBUG:

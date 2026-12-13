@@ -4,7 +4,8 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-fastfood}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      # Fails fast instead of silently falling back to a default password.
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
