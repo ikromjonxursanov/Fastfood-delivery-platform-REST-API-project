@@ -68,8 +68,11 @@ class OrderCreateSerializer(serializers.ModelSerializer):
         items_data = validated_data.pop("items")
 
         # Lock the requested dishes for the duration of the transaction so two
-        # concurrent orders cannot both sell the last portion.
-        locked_items = MenuItem.objects.select_for_update().in_bulk(
+        # concurrent orders cannot both sell the last portion. of=("self",) keeps
+        # the lock on menu items only: MenuItem.Meta.ordering joins Category, and
+        # without it the categories would be locked too. Locking in primary-key
+        # order means two orders for the same dishes queue instead of deadlocking.
+        locked_items = MenuItem.objects.select_for_update(of=("self",)).order_by("pk").in_bulk(
             [item["menu_item"].pk for item in items_data]
         )
 

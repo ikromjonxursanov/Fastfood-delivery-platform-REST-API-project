@@ -20,7 +20,7 @@ with Docker Compose behind nginx.
 - **Status workflow** with explicit allowed transitions, so an order cannot jump from
   `pending` straight to `delivered`
 - **Cancellation** that returns the reserved portions to stock
-- **65 tests** covering permissions, validation, the workflow and N+1 regressions
+- **68 tests** covering permissions, validation, the workflow, parallel requests and N+1 regressions
 - **OpenAPI 3 schema** served by drf-spectacular (Swagger UI and ReDoc)
 
 ---
@@ -182,7 +182,7 @@ Authorization: Bearer <access_token>
 ## Tests
 
 ```bash
-pytest                      # 65 tests
+pytest                      # 68 tests
 pytest --cov=. --cov-report=term-missing
 ruff check .
 ```
@@ -191,6 +191,11 @@ Tests are grouped per app under `<app>/tests/`. Besides the happy paths they cov
 privilege escalation attempts, stock overselling, invalid status transitions,
 transaction rollback on a partially invalid order, and query counts on the list
 endpoints to catch N+1 regressions.
+
+`orders/tests/test_concurrency.py` fires parallel requests from separate threads
+and database connections. It proves that cancelling the same order several times
+at once returns the stock only once, and that order creation locks only the menu
+item rows. These tests need PostgreSQL: SQLite has no row-level locks.
 
 GitHub Actions runs the linter, checks for missing migrations and runs the suite
 against PostgreSQL on every push and pull request.
