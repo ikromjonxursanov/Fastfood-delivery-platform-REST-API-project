@@ -82,8 +82,15 @@ class Order(models.Model):
 
     @transaction.atomic
     def cancel(self):
-        """Cancel the order and return the reserved portions to the menu stock."""
-        for item in self.items.all():
+        """Cancel the order and return the reserved portions to the menu stock.
+
+        The caller must hold a lock on this order row (see
+        OrderViewSet.get_locked_object), otherwise two parallel cancels can both
+        pass the status check and return the stock twice. Items are updated in
+        primary-key order, the same order order creation locks them in, so the
+        two paths cannot deadlock each other.
+        """
+        for item in self.items.order_by("menu_item_id"):
             MenuItem.objects.filter(pk=item.menu_item_id).update(
                 stock=F("stock") + item.quantity
             )
