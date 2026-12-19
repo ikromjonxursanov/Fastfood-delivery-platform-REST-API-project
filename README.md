@@ -4,7 +4,7 @@
 ![Python](https://img.shields.io/badge/python-3.12-blue)
 ![Django](https://img.shields.io/badge/django-5.2-092E20)
 ![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
-![Tests](https://img.shields.io/badge/tests-317%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-326%20passing-brightgreen)
 
 Production-grade REST API for a fast food delivery platform: a public cached
 menu, role-based staff access, promo codes, payments, and an auditable order
@@ -520,7 +520,7 @@ only; the server never trusts it.
 ## Testing
 
 ```bash
-pytest                                   # 317 tests
+pytest                                   # 326 tests
 pytest --cov --cov-report=term-missing   # 94% coverage
 pytest -m "not concurrency"              # skip the slower threaded tests
 pytest --create-db                       # rebuild the test database

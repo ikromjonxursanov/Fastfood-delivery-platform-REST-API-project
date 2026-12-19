@@ -12,6 +12,7 @@ from decimal import Decimal
 
 import pytest
 from django.db import connections
+from django.urls import reverse
 
 from menu.factories import CategoryFactory, MenuItemFactory
 from orders import services
@@ -265,3 +266,119 @@ class TestPaymentRace:
         successes = [r for r in results if r and r[0] == "ok"]
         assert len(successes) == 1
         assert order.payments.filter(status="succeeded").count() == 1
+
+
+class TestParallelHTTPRequests:
+    """The same races, driven through the HTTP stack rather than the services.
+
+    Ported from the fix that landed on ``main`` while this branch was in
+    progress (``fix/order-cancel-race``). Worth keeping alongside the
+    service-level tests: these exercise the view's ``get_object`` ->
+    permission -> service path, so a regression in the *view* - handling a
+    transition outside the service, say - is caught here and nowhere else.
+    """
+
+    PARALLEL_REQUESTS = 4
+
+    @staticmethod
+    def _as(user):
+        from rest_framework.test import APIClient
+
+        client = APIClient()
+        client.force_authenticate(user=user)
+        return client
+
+    def test_parallel_cancels_return_the_stock_once(self, db):
+        item = MenuItemFactory(
+            category=CategoryFactory(name="HTTP cancel"),
+            name="Burger",
+            price="35000.00",
+            stock=10,
+        )
+        user = UserFactory(username="http-canceller")
+        order = services.create_order(
+            user=user,
+            phone_number="+998901234567",
+            delivery_address="Tashkent",
+            items=[{"menu_item_id": item.pk, "quantity": 3}],
+        )
+        url = reverse("v1:orders:order-cancel", args=[order.public_id])
+
+        results = run_in_parallel(
+            lambda _: self._as(user).post(url, {}, format="json").status_code,
+            self.PARALLEL_REQUESTS,
+        )
+
+        codes = sorted(result[1] for result in results if result)
+        item.refresh_from_db()
+        assert item.stock == 10, "stock must be credited exactly once"
+        # Exactly one winner; the rest hit the terminal-status conflict.
+        assert codes == [200] + [409] * (self.PARALLEL_REQUESTS - 1)
+
+    def test_customer_and_staff_cancelling_together_restock_once(self, db):
+        item = MenuItemFactory(
+            category=CategoryFactory(name="HTTP mixed"),
+            name="Burger",
+            price="35000.00",
+            stock=10,
+        )
+        customer = UserFactory(username="http-buyer")
+        staff = UserFactory(username="http-boss", role="admin")
+        order = services.create_order(
+            user=customer,
+            phone_number="+998901234567",
+            delivery_address="Tashkent",
+            items=[{"menu_item_id": item.pk, "quantity": 3}],
+        )
+        cancel_url = reverse("v1:orders:order-cancel", args=[order.public_id])
+        status_url = reverse("v1:orders:order-set-status", args=[order.public_id])
+
+        def act(index):
+            if index % 2 == 0:
+                return self._as(customer).post(cancel_url, {}, format="json").status_code
+            return (
+                self._as(staff)
+                .patch(status_url, {"status": Order.Status.CANCELLED}, format="json")
+                .status_code
+            )
+
+        results = run_in_parallel(act, self.PARALLEL_REQUESTS)
+
+        codes = sorted(result[1] for result in results if result)
+        order.refresh_from_db()
+        item.refresh_from_db()
+        assert order.status == Order.Status.CANCELLED
+        assert item.stock == 10
+        assert codes == [200] + [409] * (self.PARALLEL_REQUESTS - 1)
+
+    def test_checkout_locks_menu_items_and_nothing_else(self, db):
+        """Pins ``select_for_update(of=("self",))`` at the SQL level.
+
+        ``select_related("category")`` adds a join, so a plain ``FOR UPDATE``
+        would lock category rows too and serialise every checkout that happens
+        to touch the same category. Asserting on the generated SQL is the only
+        way to stop a refactor from silently reintroducing that.
+        """
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        item = MenuItemFactory(
+            category=CategoryFactory(name="Lock scope"),
+            name="Burger",
+            price="35000.00",
+            stock=10,
+        )
+        user = UserFactory(username="http-locker")
+        payload = {
+            "phone_number": "+998901234567",
+            "delivery_address": "Tashkent",
+            "items": [{"menu_item": item.pk, "quantity": 1}],
+        }
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self._as(user).post(reverse("v1:orders:order-list"), payload, format="json")
+
+        assert response.status_code == 201, response.data
+        lock_queries = [q["sql"] for q in queries if "FOR UPDATE" in q["sql"]]
+        assert len(lock_queries) == 1, f"expected one locking query, got {lock_queries}"
+        assert 'FOR UPDATE OF "menu_menuitem"' in lock_queries[0]
