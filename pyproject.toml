@@ -1,10 +1,59 @@
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-exclude = ["migrations"]
+extend-exclude = ["migrations"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "DJ"]
+select = [
+    "E",    # pycodestyle errors
+    "F",    # pyflakes
+    "I",    # import sorting
+    "B",    # bugbear: likely bugs and design problems
+    "UP",   # pyupgrade: modern syntax
+    "DJ",   # Django-specific checks
+    "C4",   # comprehension simplifications
+    "SIM",  # simplifications
+    "RUF",  # ruff-specific rules
+    "T20",  # no stray print()/pprint() in application code
+]
+ignore = [
+    # Long lines inside docstrings and help_text are more readable than wrapped
+    # ones; the formatter keeps real code within the limit.
+    "E501",
+    # Django and DRF declare list/dict class attributes everywhere
+    # (permission_classes, filterset_fields, INSTALLED_APPS). Annotating each
+    # one as ClassVar adds noise without buying any safety.
+    "RUF012",
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Settings modules legitimately use star imports to layer environments.
+"config/settings/*.py" = ["F403", "F405"]
+# Tests may assert on private helpers and use long descriptive names.
+"*/tests/*.py" = ["B018"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "users", "menu", "orders"]
+known-first-party = ["config", "core", "users", "menu", "orders"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.coverage.run]
+source = ["core", "users", "menu", "orders", "config"]
+omit = [
+    "*/migrations/*",
+    "*/tests/*",
+    "*/factories.py",
+    "manage.py",
+    "config/wsgi.py",
+    "config/asgi.py",
+]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = true
+exclude_lines = [
+    "pragma: no cover",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+]

@@ -1,10 +1,21 @@
-Django==5.2
-djangorestframework==3.16.1
-djangorestframework-simplejwt==5.5.1
-django-cors-headers==4.9.0
+# --- Framework ---------------------------------------------------------------
+Django==5.2.1
+djangorestframework==3.16.0
+djangorestframework-simplejwt==5.5.0
+
+# --- API tooling ---------------------------------------------------------------
+django-cors-headers==4.7.0
 django-filter==25.1
 drf-spectacular==0.28.0
-psycopg2-binary==2.9.10
-Pillow==11.1.0
-python-dotenv==1.2.2
+
+# --- Data layer ----------------------------------------------------------------
+# psycopg 3 is the driver Django 5.x targets; psycopg2 is in maintenance mode.
+psycopg[binary]==3.2.6
+Pillow==11.2.1
+
+# --- Infrastructure --------------------------------------------------------------
+django-environ==0.12.0
+redis==5.3.1
+django-redis==7.0.0
+celery==5.5.2
 gunicorn==23.0.0
