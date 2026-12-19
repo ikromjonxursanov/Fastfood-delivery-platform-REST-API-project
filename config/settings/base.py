@@ -137,7 +137,19 @@ CACHE_TTL_MENU = env.int("CACHE_TTL_MENU", default=300)
 # ------------------------------------------------------------------------- celery
 
 CELERY_BROKER_URL = env("CELERY_BROKER_URL", default=REDIS_URL)
-CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default=REDIS_URL)
+
+# No result backend by default, and results are ignored.
+#
+# Nothing in this project ever reads a task result: notifications, the stale
+# order reaper and the report are all fire-and-forget. A result backend would
+# therefore be pure cost - an extra Redis write per task - and, worse, a
+# liability: celery.backends.redis retries a lost backend connection 20 times
+# with a 1-second sleep *while preparing the publish*, which turned a checkout
+# into a 19-second request during a Redis outage (measured). Set
+# CELERY_RESULT_BACKEND explicitly if a future task genuinely needs its result.
+CELERY_RESULT_BACKEND = env("CELERY_RESULT_BACKEND", default="") or None
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_RESULT_BACKEND_MAX_RETRIES = 3
 CELERY_TASK_ALWAYS_EAGER = False
 CELERY_TASK_ACKS_LATE = True
 CELERY_TASK_REJECT_ON_WORKER_LOST = True
@@ -145,6 +157,31 @@ CELERY_WORKER_PREFETCH_MULTIPLIER = 1
 CELERY_TASK_TIME_LIMIT = 300
 CELERY_TASK_SOFT_TIME_LIMIT = 240
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True
+
+# --- publishing from inside a web request -----------------------------------
+# A web worker queues tasks in transaction.on_commit, so the publish happens
+# while a request is still open. Kombu's defaults retry a failed publish with
+# exponential backoff, which turned a dead broker into a 19-second checkout
+# (measured) - long enough to exhaust the gunicorn worker pool and stall the
+# whole API during what should be a degraded-but-serving Redis outage.
+#
+# Bounded here so a publish fails in ~2s and core.enqueue.safe_delay can log it
+# and move on. The order is already committed; the notification is not worth a
+# single extra second of the customer's time.
+CELERY_BROKER_CONNECTION_TIMEOUT = env.float("CELERY_BROKER_CONNECTION_TIMEOUT", default=2.0)
+CELERY_BROKER_TRANSPORT_OPTIONS = {
+    "socket_timeout": 2,
+    "socket_connect_timeout": 2,
+    "retry_on_timeout": False,
+}
+CELERY_TASK_PUBLISH_RETRY = True
+CELERY_TASK_PUBLISH_RETRY_POLICY = {
+    "max_retries": 1,
+    "interval_start": 0,
+    "interval_step": 0.2,
+    "interval_max": 0.5,
+}
+
 CELERY_TASK_SERIALIZER = "json"
 CELERY_RESULT_SERIALIZER = "json"
 CELERY_ACCEPT_CONTENT = ["json"]

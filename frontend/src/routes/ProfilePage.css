@@ -1,0 +1,18 @@
+.profile { padding-block: 44px 72px; max-width: 440px; }
+
+.profile__title {
+  font-size: var(--step-3);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+
+.profile__role { margin-top: 8px; font-size: var(--step--1); color: var(--ink-soft); }
+
+.profile__form { margin-top: 30px; display: flex; flex-direction: column; gap: 16px; }
+
+.profile__actions {
+  margin-top: 10px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}

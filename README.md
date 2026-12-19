@@ -6,19 +6,21 @@
 ![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![Tests](https://img.shields.io/badge/tests-326%20passing-brightgreen)
 
-Production-grade REST API for a fast food delivery platform: a public cached
-menu, role-based staff access, promo codes, payments, and an auditable order
-lifecycle that is safe under concurrency.
+Production-grade delivery platform: a Django REST API and the React customer
+app that consumes it.
 
-Built to be consumed by a React/Flutter frontend without friction: one versioned
-URL space, one error envelope, one pagination shape, and an OpenAPI 3 schema
-that documents every request, response and error code.
+The API gives a public cached menu, role-based staff access, promo codes,
+payments and an auditable order lifecycle that is safe under concurrency. The
+frontend is the proof that the contract works: one versioned URL space, one
+error envelope, one pagination shape, and an OpenAPI 3 schema that documents
+every request, response and error code.
 
 ---
 
 ## Contents
 
 - [Architecture](#architecture)
+- [Frontend](#frontend)
 - [Order lifecycle](#order-lifecycle)
 - [What makes it production-ready](#what-makes-it-production-ready)
 - [Quick start](#quick-start)
@@ -36,11 +38,12 @@ that documents every request, response and error code.
 ```mermaid
 flowchart TB
     subgraph clients["Clients"]
-        web["React / Flutter"]
+        web["Browser"]
     end
 
     subgraph edge["Edge"]
-        nginx["nginx<br/>TLS, rate limiting<br/>static + media"]
+        spa["nginx + React SPA<br/>serves the app,<br/>proxies /api"]
+        nginx["nginx<br/>Django static + media"]
     end
 
     subgraph app["Application"]
@@ -54,9 +57,10 @@ flowchart TB
         redis[("Redis<br/>cache, throttles, broker")]
     end
 
-    web -->|HTTPS| nginx
-    nginx -->|"/api/v1/"| gunicorn
-    nginx -->|"/static/, /media/"| nginx
+    web -->|HTTPS| spa
+    spa -->|"/api/v1/"| gunicorn
+    spa -->|"/media/"| nginx
+    nginx --> gunicorn
     gunicorn --> pg
     gunicorn --> redis
     gunicorn -.->|enqueue on commit| redis
@@ -266,6 +270,53 @@ notification failure can be traced back to the checkout that queued it.
 
 ---
 
+## Frontend
+
+`frontend/` is a React + TypeScript + Vite single-page app covering the customer
+flow: sign up/in → browse the menu → check out → track the order → order
+history. Full notes in [frontend/README.md](frontend/README.md).
+
+```bash
+cd frontend
+npm install
+npm run dev          # http://localhost:5173, proxies /api to Django on :8000
+```
+
+In development Vite proxies `/api`; in production nginx serves the built SPA and
+proxies the same path. The browser only ever sees one origin, so there is no
+CORS on the hot path and no preflight on every request.
+
+### What it demonstrates about the API
+
+The frontend is not a mock. Each of these is a backend guarantee the client
+actually relies on:
+
+| Backend guarantee | How the app uses it |
+|---|---|
+| One error envelope with a stable `code` | Every failure becomes one `ApiError`; the UI branches on `code`, never on a message |
+| `Idempotency-Key` on checkout | One key per user intent, reused across retries — a double-click cannot create a second order |
+| Refresh rotation + blacklisting | A single-flight latch, so five concurrent 401s trigger one refresh instead of five that revoke each other |
+| `allowed_next_statuses` on every order | Decides which action buttons render; the state machine is not reimplemented client-side |
+| Money as decimal strings | Cart maths runs in integer minor units, so no float ever touches an amount |
+| Role claims are rendering-only | Read to choose a screen, never to decide what is permitted |
+| `OUT_OF_STOCK` details | `error.details.items` maps dish id → reason, shown on the exact card that failed |
+
+### Screens
+
+| Route | What |
+|---|---|
+| `/signin`, `/signup` | Register and sign in; registration signs you straight in |
+| `/` | Menu, filters, search, cart, promo preview, the single checkout CTA |
+| `/orders/:id` | Live status timeline, receipt, cancel while allowed |
+| `/orders` | History with filters and pagination |
+| `/profile` | Phone and delivery address — required before checkout |
+
+A live order polls every 15 seconds and stops at a terminal status. Polling is
+the honest choice for a request/response API; a websocket for a status that
+changes four times in half an hour would cost more than it saves.
+
+---
+
 ## Quick start
 
 ### Local
@@ -308,6 +359,7 @@ only. Every service has a healthcheck, and dependents wait for `service_healthy`
 
 | URL | What |
 |---|---|
+| `http://localhost/` | The customer app |
 | `http://localhost/api/v1/` | API root |
 | `http://localhost/api/docs/` | Swagger UI |
 | `http://localhost/api/redoc/` | ReDoc |

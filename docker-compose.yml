@@ -107,10 +107,31 @@ services:
       - --loglevel=info
       - --schedule=/tmp/celerybeat-schedule
 
-  nginx:
-    image: nginx:1.27-alpine
+  # Serves the built SPA and proxies /api to Django, so the browser only ever
+  # talks to one origin: no CORS, no preflight, no third-party cookie rules.
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Empty: the SPA calls /api on its own origin.
+        VITE_API_BASE_URL: ""
+    image: fastfood-frontend:latest
     ports:
       - "${HTTP_PORT:-80}:80"
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost/"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+    restart: unless-stopped
+
+  # Django's own static files (admin, DRF browsable API) and uploaded media.
+  # Separate from the SPA so a frontend deploy never touches them.
+  nginx:
+    image: nginx:1.27-alpine
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
@@ -119,6 +140,8 @@ services:
     depends_on:
       web:
         condition: service_healthy
+    expose:
+      - "80"
     healthcheck:
       test: ["CMD", "wget", "--spider", "-q", "http://localhost/api/v1/health/"]
       interval: 30s

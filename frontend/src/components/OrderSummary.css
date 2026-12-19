@@ -1,0 +1,97 @@
+/* A receipt reads as a column, not a banner: capped so the label and the
+   amount stay within one eye movement of each other. */
+.summary {
+  margin-top: 48px;
+  max-width: var(--measure);
+  background: var(--surface);
+  border-radius: var(--r-card);
+  padding: 26px;
+}
+
+.summary__title {
+  font-size: var(--step-2);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  margin-bottom: 20px;
+}
+
+.summary__empty { color: var(--ink-soft); }
+
+.summary__lines {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-bottom: 18px;
+}
+
+.summary__line { display: flex; justify-content: space-between; gap: 16px; }
+.summary__line dt { color: var(--ink-soft); }
+.summary__line dd { letter-spacing: -0.01em; }
+
+.summary__promo {
+  display: flex;
+  gap: 8px;
+  padding-block: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.summary__promo-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  appearance: none;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+  padding: 11px 15px;
+  border-radius: var(--r-pill);
+  letter-spacing: 0.02em;
+}
+
+.summary__promo-input::placeholder { color: var(--ink-faint); letter-spacing: 0; }
+
+.summary__totals {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  padding-top: 18px;
+  margin-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.summary__total { display: flex; justify-content: space-between; gap: 16px; color: var(--ink-soft); }
+
+.summary__total[data-tone="discount"] dd { color: var(--ok); }
+
+.summary__total[data-emphasis="true"] {
+  color: var(--ink);
+  font-size: var(--step-1);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  padding-top: 6px;
+}
+
+.summary__eta {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}
+
+.summary__eta svg {
+  width: 15px;
+  height: 15px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (max-width: 760px) {
+  .summary { padding: 22px 18px; }
+  .summary__promo { flex-wrap: wrap; }
+  .summary__promo-input,
+  .summary__promo .btn { flex: 1 1 100%; }
+}

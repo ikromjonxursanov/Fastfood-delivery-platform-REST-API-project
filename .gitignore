@@ -224,3 +224,11 @@ __marimo__/
 # Project
 media/
 staticfiles/
+
+# Frontend
+node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+npm-debug.log*

@@ -1,0 +1,16 @@
+.spinner {
+  display: grid;
+  place-items: center;
+  padding: 72px 0;
+}
+
+.spinner__ring {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  animation: spinner-spin 0.75s linear infinite;
+}
+
+@keyframes spinner-spin { to { transform: rotate(360deg); } }

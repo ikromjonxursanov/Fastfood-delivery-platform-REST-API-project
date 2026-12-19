@@ -1,0 +1,39 @@
+.actionbar {
+  position: fixed;
+  inset: auto 0 0 0;
+  /* Opaque first: if color-mix is unsupported the declaration is dropped and
+     the bar would otherwise go transparent over scrolling content. */
+  background: var(--ground);
+  background: color-mix(in srgb, var(--ground) 88%, transparent);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  box-shadow: var(--shadow-bar);
+  padding-block: 16px calc(16px + env(safe-area-inset-bottom));
+  z-index: 10;
+}
+
+.actionbar__inner { display: flex; align-items: center; gap: 20px; }
+
+.actionbar__meta { flex: 1 1 auto; min-width: 0; }
+
+.actionbar__caption { font-size: var(--step--1); color: var(--ink-soft); }
+
+.actionbar__amount {
+  font-size: var(--step-2);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  margin-top: 1px;
+}
+
+/* Scoped to .unit, never a bare `span`: the amount itself is a span too, and a
+   loose rule would grey out the number the bar exists to show. */
+.actionbar__amount .unit {
+  font-size: var(--step-0);
+  font-weight: 400;
+  color: var(--ink-faint);
+}
+
+@media (max-width: 760px) {
+  .actionbar__inner { gap: 14px; }
+  .actionbar__amount { font-size: var(--step-1); }
+}

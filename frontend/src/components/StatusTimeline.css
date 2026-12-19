@@ -1,0 +1,58 @@
+.timeline { display: flex; flex-direction: column; }
+
+.timeline__step {
+  display: flex;
+  gap: 16px;
+  padding-bottom: 22px;
+  position: relative;
+}
+
+.timeline__step:last-child { padding-bottom: 0; }
+
+/* The connecting rail, drawn behind each marker except the last. */
+.timeline__step:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 16px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--line);
+}
+
+.timeline__marker {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  margin-top: 3px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  background: var(--ground);
+  z-index: 1;
+}
+
+.timeline__label { font-weight: 590; letter-spacing: -0.01em; }
+.timeline__note { font-size: var(--step--1); color: var(--ink-faint); margin-top: 2px; }
+
+.timeline__step[data-state="done"] .timeline__marker {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+.timeline__step[data-state="done"] .timeline__note { color: var(--ink-soft); }
+
+/* The live stage gets a halo so "where is it now" reads without counting. */
+.timeline__step[data-state="current"] .timeline__marker {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px var(--accent-wash);
+}
+.timeline__step[data-state="current"] .timeline__label { color: var(--accent); }
+.timeline__step[data-state="current"] .timeline__note { color: var(--ink-soft); }
+
+.timeline__step[data-state="pending"] .timeline__label { color: var(--ink-faint); font-weight: 500; }
+
+.timeline__step[data-state="cancelled"] .timeline__marker {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.timeline__step[data-state="cancelled"] .timeline__label { color: var(--accent); }
