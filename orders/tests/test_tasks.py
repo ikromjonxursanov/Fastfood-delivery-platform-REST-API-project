@@ -1,6 +1,6 @@
 """Celery tasks. They run eagerly in tests, so the logic is covered normally."""
 
-from datetime import timedelta
+from datetime import UTC, timedelta
 
 import pytest
 from django.core import mail
@@ -146,9 +146,23 @@ class TestStaleOrderReaper:
 
 
 class TestReporting:
-    def test_the_report_aggregates_delivered_orders(self, order, manager, advance_to, menu_item):
+    """The window is the restaurant's local day, which is the whole difficulty.
+
+    These tests place the delivery at a timestamp derived from the window
+    itself, never at "six hours ago". The earlier version did the latter and so
+    only passed when the suite happened to run during a few hours of the day —
+    green on a developer's machine at 04:00 local, red in CI at 12:00 UTC.
+    """
+
+    @staticmethod
+    def _inside_window():
+        """A timestamp squarely inside yesterday's local trading day."""
+        since, until = tasks.report_window()
+        return since + (until - since) / 2
+
+    def test_the_report_aggregates_delivered_orders(self, order, manager, advance_to):
         advance_to(order, Order.Status.DELIVERED, actor=manager)
-        Order.objects.filter(pk=order.pk).update(delivered_at=timezone.now() - timedelta(hours=6))
+        Order.objects.filter(pk=order.pk).update(delivered_at=self._inside_window())
 
         report = tasks.build_daily_sales_report()
 
@@ -160,7 +174,7 @@ class TestReporting:
     ):
         """Grouping by the live dish would break for renamed or archived items."""
         advance_to(order, Order.Status.DELIVERED, actor=manager)
-        Order.objects.filter(pk=order.pk).update(delivered_at=timezone.now() - timedelta(hours=6))
+        Order.objects.filter(pk=order.pk).update(delivered_at=self._inside_window())
         menu_item.name = "Renamed"
         menu_item.save(update_fields=["name"])
 
@@ -174,6 +188,53 @@ class TestReporting:
 
         assert report["totals"] == []
         assert report["top_items"] == []
+
+    def test_an_order_delivered_today_is_not_in_yesterdays_report(self, order, manager, advance_to):
+        """The window is half-open: today's sales belong to tomorrow's report."""
+        advance_to(order, Order.Status.DELIVERED, actor=manager)
+        _, until = tasks.report_window()
+        Order.objects.filter(pk=order.pk).update(delivered_at=until + timedelta(minutes=1))
+
+        assert tasks.build_daily_sales_report()["totals"] == []
+
+    def test_an_explicit_window_can_be_requested(self, order, manager, advance_to):
+        """Lets an operator re-run a specific day without waiting for the clock."""
+        advance_to(order, Order.Status.DELIVERED, actor=manager)
+        delivered = self._inside_window() - timedelta(days=3)
+        Order.objects.filter(pk=order.pk).update(delivered_at=delivered)
+
+        assert tasks.build_daily_sales_report()["totals"] == []
+
+        _, until = tasks.report_window()
+        report = tasks.build_daily_sales_report(until_iso=(until - timedelta(days=3)).isoformat())
+        assert report["totals"][0]["order_count"] == "1"
+
+
+class TestReportWindow:
+    """Pins the boundary itself, independently of any order data."""
+
+    def test_the_window_ends_at_local_midnight(self):
+        since, until = tasks.report_window()
+        local_end = timezone.localtime(until)
+
+        assert (local_end.hour, local_end.minute, local_end.second) == (0, 0, 0)
+        assert until - since == timedelta(days=1)
+
+    def test_local_midnight_is_not_utc_midnight(self, settings):
+        """The bug this guards: a five-hour offset silently refiled every
+        evening's sales into the wrong day."""
+        assert settings.TIME_ZONE == "Asia/Tashkent"
+
+        _, until = tasks.report_window()
+
+        assert until.astimezone(UTC).hour == 19
+
+    def test_a_longer_window_extends_backwards(self):
+        since_one, until_one = tasks.report_window(days=1)
+        since_seven, until_seven = tasks.report_window(days=7)
+
+        assert until_seven == until_one
+        assert since_one - since_seven == timedelta(days=6)
 
 
 class TestMaintenance:

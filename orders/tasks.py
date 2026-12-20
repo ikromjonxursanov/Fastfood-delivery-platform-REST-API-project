@@ -163,17 +163,36 @@ def cancel_stale_orders():
     return {"candidates": len(stale_ids), "cancelled": cancelled}
 
 
+def report_window(*, days=1, until=None):
+    """The reporting window ``[since, until)``, ending at local midnight.
+
+    ``localtime()``, not ``now()``: the trading day ends at midnight in the
+    restaurant's timezone, not at midnight UTC. With ``TIME_ZONE=Asia/Tashkent``
+    the two are five hours apart, which silently moves every evening's sales
+    into the wrong report.
+
+    Split out of the task so the boundary can be asserted directly, and so a
+    caller can ask for a specific day instead of always getting yesterday.
+    """
+    end = timezone.localtime(until) if until else timezone.localtime()
+    end = end.replace(hour=0, minute=0, second=0, microsecond=0)
+    return end - timedelta(days=days), end
+
+
 @shared_task
-def build_daily_sales_report(days=1):
-    """Aggregate yesterday's sales. Reporting must never run in a request."""
+def build_daily_sales_report(days=1, until_iso=None):
+    """Aggregate yesterday's sales. Reporting must never run in a request.
+
+    ``until_iso`` names the end of the window (ISO-8601, so it survives JSON
+    serialisation into the broker); it defaults to the most recent local
+    midnight.
+    """
+    from datetime import datetime
+
     from . import selectors
 
-    # localtime(), not now(): the trading day ends at midnight in the
-    # restaurant's timezone, not at midnight UTC. With TIME_ZONE=Asia/Tashkent
-    # the two are five hours apart, which silently moves a chunk of every
-    # evening's sales into the wrong report.
-    until = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
-    since = until - timedelta(days=days)
+    until_at = datetime.fromisoformat(until_iso) if until_iso else None
+    since, until = report_window(days=days, until=until_at)
 
     totals = list(selectors.daily_sales(since=since, until=until))
     top_items = list(selectors.top_selling_items(since=since, until=until))
