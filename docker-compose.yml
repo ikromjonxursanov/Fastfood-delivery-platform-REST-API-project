@@ -1,46 +1,156 @@
+# Production-shaped local stack: web, database, cache, Celery worker, Celery
+# beat and nginx. Every service that something else waits on declares a
+# healthcheck, so "started" never gets mistaken for "ready".
+
+x-app: &app
+  build:
+    context: .
+    target: runtime
+  image: fastfood-api:latest
+  env_file: .env
+  environment: &app-env
+    DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-config.settings.production}
+    DB_HOST: db
+    REDIS_URL: redis://redis:6379/0
+    CELERY_BROKER_URL: redis://redis:6379/1
+    CELERY_RESULT_BACKEND: redis://redis:6379/2
+  volumes:
+    - static_files:/app/staticfiles
+    - media_files:/app/media
+  depends_on:
+    db:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  restart: unless-stopped
+
 services:
   db:
     image: postgres:16-alpine
     environment:
       POSTGRES_DB: ${DB_NAME:-fastfood}
       POSTGRES_USER: ${DB_USER:-postgres}
-      # Fails fast instead of silently falling back to a default password.
+      # Fails fast instead of silently booting with a default password.
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-fastfood}"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # appendonly keeps the throttle counters and idempotency cache across a
+    # restart; losing them is survivable but needlessly disruptive.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
 
   web:
-    build: .
-    env_file: .env
+    <<: *app
     environment:
-      DB_HOST: db
-    volumes:
-      - static_files:/app/staticfiles
-      - media_files:/app/media
-    depends_on:
-      db:
-        # Wait until Postgres actually accepts connections, not just until it starts.
-        condition: service_healthy
+      <<: *app-env
+      CONTAINER_ROLE: web
     expose:
       - "8000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:8000/api/v1/health/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
 
+  worker:
+    <<: *app
+    environment:
+      <<: *app-env
+      # Only the web container runs migrations - see entrypoint.sh.
+      CONTAINER_ROLE: worker
+    command:
+      - celery
+      - -A
+      - config
+      - worker
+      - --loglevel=info
+      - --concurrency=4
+      # Recycle workers periodically so a slow leak cannot accumulate.
+      - --max-tasks-per-child=200
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A config inspect ping -d celery@$$HOSTNAME || exit 1"]
+      interval: 60s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+
+  beat:
+    <<: *app
+    environment:
+      <<: *app-env
+      CONTAINER_ROLE: beat
+    # Exactly one beat process may run, or every scheduled job fires twice.
+    deploy:
+      replicas: 1
+    command:
+      - celery
+      - -A
+      - config
+      - beat
+      - --loglevel=info
+      - --schedule=/tmp/celerybeat-schedule
+
+  # Serves the built SPA and proxies /api to Django, so the browser only ever
+  # talks to one origin: no CORS, no preflight, no third-party cookie rules.
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Empty: the SPA calls /api on its own origin.
+        VITE_API_BASE_URL: ""
+    image: fastfood-frontend:latest
+    ports:
+      - "${HTTP_PORT:-80}:80"
+    depends_on:
+      web:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost/"]
+      interval: 30s
+      timeout: 4s
+      retries: 3
+    restart: unless-stopped
+
+  # Django's own static files (admin, DRF browsable API) and uploaded media.
+  # Separate from the SPA so a frontend deploy never touches them.
   nginx:
     image: nginx:1.27-alpine
-    ports:
-      - "80:80"
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
       - static_files:/app/staticfiles:ro
       - media_files:/app/media:ro
     depends_on:
-      - web
+      web:
+        condition: service_healthy
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost/api/v1/health/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
 
 volumes:
   postgres_data:
+  redis_data:
   static_files:
   media_files:

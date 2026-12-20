@@ -1,0 +1,101 @@
+/* Design tokens.
+ *
+ * The bare :root carries the COMPLETE light palette. The dark blocks redefine
+ * only these values, never component rules — so the "system" state (where the
+ * root element carries no data-theme stamp) can never render one theme's ink
+ * on the other theme's ground.
+ *
+ * No component stylesheet may declare a colour literal. If you need a new
+ * colour, add a token here and give it a dark value in both blocks below.
+ */
+
+:root {
+  --ground:         #ffffff;
+  --surface:        #f6f5f4;
+  --surface-raised: #ffffff;
+  --ink:            #16110f;
+  --ink-soft:       #6e6460;
+  --ink-faint:      #a8a09c;
+  --line:           rgba(22, 17, 15, 0.09);
+  --line-strong:    rgba(22, 17, 15, 0.16);
+  --accent:         #e2452b;
+  --accent-press:   #c73a22;
+  --accent-wash:    rgba(226, 69, 43, 0.08);
+  --accent-ink:     #ffffff;
+  --ok:             #2f7d4f;
+  --ok-wash:        rgba(47, 125, 79, 0.10);
+  --warn:           #9a6b16;
+  --warn-wash:      rgba(154, 107, 22, 0.12);
+
+  --shadow-card: 0 1px 2px rgba(22, 17, 15, 0.04), 0 8px 24px rgba(22, 17, 15, 0.05);
+  --shadow-bar:  0 -1px 0 var(--line), 0 -12px 32px rgba(22, 17, 15, 0.06);
+  --shadow-cta:  0 2px 10px rgba(226, 69, 43, 0.28);
+
+  --r-card: 22px;
+  --r-tile: 18px;
+  --r-pill: 999px;
+
+  --step--1: 0.8125rem;
+  --step-0:  1rem;
+  --step-1:  1.1875rem;
+  --step-2:  1.5rem;
+  --step-3:  2.125rem;
+  --step-4:  clamp(2.25rem, 1.55rem + 2.6vw, 3.25rem);
+
+  /* The native face: on Apple hardware this resolves to the real SF Pro. A
+     webfont would mean a network request the design does not need. */
+  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+          "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --shell-max: 1060px;
+  --measure:   560px;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* :not([data-theme="light"]) so an explicit light choice beats a dark OS. */
+  :root:not([data-theme="light"]) {
+    --ground:         #121011;
+    --surface:        #1b1819;
+    --surface-raised: #211d1e;
+    --ink:            #f7f5f3;
+    --ink-soft:       #a39b97;
+    --ink-faint:      #6b6360;
+    --line:           rgba(247, 245, 243, 0.10);
+    --line-strong:    rgba(247, 245, 243, 0.18);
+    --accent:         #ff6a4d;
+    --accent-press:   #e8573c;
+    --accent-wash:    rgba(255, 106, 77, 0.13);
+    --accent-ink:     #1a0c08;
+    --ok:             #56c184;
+    --ok-wash:        rgba(86, 193, 132, 0.14);
+    --warn:           #e0ac54;
+    --warn-wash:      rgba(224, 172, 84, 0.14);
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+    --shadow-bar:  0 -1px 0 var(--line), 0 -12px 32px rgba(0, 0, 0, 0.45);
+    --shadow-cta:  0 2px 12px rgba(255, 106, 77, 0.22);
+  }
+}
+
+:root[data-theme="dark"] {
+  --ground:         #121011;
+  --surface:        #1b1819;
+  --surface-raised: #211d1e;
+  --ink:            #f7f5f3;
+  --ink-soft:       #a39b97;
+  --ink-faint:      #6b6360;
+  --line:           rgba(247, 245, 243, 0.10);
+  --line-strong:    rgba(247, 245, 243, 0.18);
+  --accent:         #ff6a4d;
+  --accent-press:   #e8573c;
+  --accent-wash:    rgba(255, 106, 77, 0.13);
+  --accent-ink:     #1a0c08;
+  --ok:             #56c184;
+  --ok-wash:        rgba(86, 193, 132, 0.14);
+  --warn:           #e0ac54;
+  --warn-wash:      rgba(224, 172, 84, 0.14);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.3);
+  --shadow-bar:  0 -1px 0 var(--line), 0 -12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-cta:  0 2px 12px rgba(255, 106, 77, 0.22);
+}

@@ -1,0 +1,14 @@
+.notice {
+  font-size: var(--step--1);
+  line-height: 1.45;
+  padding: 11px 14px;
+  border-radius: 13px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.notice[data-tone="info"]  { background: var(--surface);    color: var(--ink-soft); }
+.notice[data-tone="ok"]    { background: var(--ok-wash);    color: var(--ok); }
+.notice[data-tone="warn"]  { background: var(--warn-wash);  color: var(--warn); }
+.notice[data-tone="error"] { background: var(--accent-wash); color: var(--accent); }

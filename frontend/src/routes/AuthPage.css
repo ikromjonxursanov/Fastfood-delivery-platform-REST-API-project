@@ -1,0 +1,35 @@
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding-block: 56px;
+}
+
+.auth__panel { width: 100%; max-width: 400px; }
+
+.auth__eyebrow {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin-bottom: 14px;
+}
+
+.auth__title {
+  font-size: var(--step-3);
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  text-wrap: balance;
+  margin-bottom: 30px;
+}
+
+.auth__form { display: flex; flex-direction: column; gap: 16px; }
+.auth__form .btn--primary { margin-top: 8px; width: 100%; }
+
+.auth__alt {
+  margin-top: 26px;
+  font-size: var(--step--1);
+  color: var(--ink-soft);
+}

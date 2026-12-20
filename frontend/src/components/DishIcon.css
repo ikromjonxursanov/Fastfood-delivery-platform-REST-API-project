@@ -1,0 +1,22 @@
+.dish-icon {
+  flex: 0 0 auto;
+  width: 62px;
+  height: 62px;
+  border-radius: var(--r-tile);
+  background: var(--accent-wash);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.dish-icon svg {
+  width: 30px;
+  height: 30px;
+  stroke: var(--accent);
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dish-icon--photo { object-fit: cover; }
